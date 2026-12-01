@@ -131,21 +131,28 @@ val buildMediaMtxAar = tasks.register<Exec>("buildMediaMtxAar") {
     group = "build"
     description = "Compile embedded MediaMTX (RTMP + SRT) Go wrapper into app/libs/mediamtx.aar"
     workingDir = rootProject.projectDir
-    commandLine("bash", "${rootProject.projectDir}/scripts/build_mediamtx_aar.sh")
+
+    val isWindows = System.getProperty("os.name").lowercase().contains("win")
+    val gitBash = File("C:/Program Files/Git/bin/bash.exe")
+    val bashExecutable = if (isWindows && gitBash.exists()) gitBash.absolutePath else "bash"
+    commandLine(bashExecutable, "${rootProject.projectDir}/scripts/build_mediamtx_aar.sh")
 
     doFirst {
-        val isWindows = System.getProperty("os.name").lowercase().contains("win")
         if (isWindows) {
-            val pathEntries = (System.getenv("PATH") ?: "").split(File.pathSeparator)
-            val hasBash = pathEntries.any { dir ->
-                File(dir, "bash.exe").isFile || File(dir, "bash").isFile
+            val jbrBin = File(System.getProperty("java.home"), "bin")
+            val gitUsrBin = File("C:/Program Files/Git/usr/bin")
+            val pathKey = System.getenv().keys.firstOrNull { it.equals("PATH", ignoreCase = true) } ?: "PATH"
+            val currentPath = System.getenv(pathKey) ?: ""
+            var newPath = currentPath
+            if (gitUsrBin.exists()) {
+                newPath = "${gitUsrBin.absolutePath}${File.pathSeparator}$newPath"
             }
-            if (!hasBash) {
-                throw GradleException(
-                    "Building mediamtx.aar requires 'bash' on PATH. " +
-                        "On Windows, install Git for Windows (Git Bash) and add its bin directory to PATH, " +
-                        "or build from WSL."
-                )
+            if (jbrBin.exists()) {
+                newPath = "${jbrBin.absolutePath}${File.pathSeparator}$newPath"
+            }
+            environment(pathKey, newPath)
+            if (!pathKey.equals("PATH", ignoreCase = false)) {
+                environment("PATH", newPath)
             }
         }
     }
