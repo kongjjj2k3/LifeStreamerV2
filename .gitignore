@@ -18,3 +18,7 @@ keystore.properties
 /inspiration/
 .kotlin/
 *.log
+
+# Generated Go mobile AAR artifacts
+app/libs/mediamtx.aar
+app/libs/mediamtx-sources.jar
