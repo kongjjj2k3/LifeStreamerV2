@@ -20,7 +20,7 @@ android {
         compileSdk = 37
 
         versionCode = 45
-        versionName = "2.20.0a"
+        versionName = "2.21.0a"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -68,6 +68,7 @@ android {
     packaging {
         jniLibs {
             pickFirsts += setOf("**/*.so")
+            useLegacyPackaging = true
         }
     }
 
@@ -135,7 +136,13 @@ val buildMediaMtxAar = tasks.register<Exec>("buildMediaMtxAar") {
     val isWindows = System.getProperty("os.name").lowercase().contains("win")
     val gitBash = File("C:/Program Files/Git/bin/bash.exe")
     val bashExecutable = if (isWindows && gitBash.exists()) gitBash.absolutePath else "bash"
-    commandLine(bashExecutable, "${rootProject.projectDir}/scripts/build_mediamtx_aar.sh")
+    val scriptPath = "${rootProject.projectDir.absolutePath.replace('\\', '/')}/scripts/build_mediamtx_aar.sh"
+    commandLine(bashExecutable, scriptPath)
+
+    val javaHome = System.getProperty("java.home")
+    if (!javaHome.isNullOrEmpty()) {
+        environment("JAVA_HOME", javaHome.replace('\\', '/'))
+    }
 
     doFirst {
         if (isWindows) {

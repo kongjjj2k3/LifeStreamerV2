@@ -3,7 +3,13 @@
 # into app/libs/mediamtx.aar against the pinned upstream MediaMTX source archive.
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_SRC="${BASH_SOURCE[0]}"
+if command -v cygpath >/dev/null 2>&1; then
+    NORM_SCRIPT="$(cygpath -u "$SCRIPT_SRC")"
+else
+    NORM_SCRIPT="$(echo "$SCRIPT_SRC" | tr '\\' '/')"
+fi
+SCRIPT_DIR="$(cd "$(dirname "$NORM_SCRIPT")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 WRAPPER_DIR="$ROOT_DIR/mediamtx-wrapper"
 TOOLCHAIN_FILE="$WRAPPER_DIR/toolchain.env"
@@ -28,6 +34,11 @@ export PATH="$PATH:/opt/homebrew/bin:/usr/local/go/bin:$HOME/go/bin:$LOCAL_GO_RO
 # Auto-bootstrap a local portable Go toolchain inside .gradle/go-toolchain if 'go' is not installed
 if ! command -v go >/dev/null 2>&1; then
     OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+    case "$OS" in
+        mingw*|msys*|cygwin*|windows*) OS="windows" ;;
+        darwin*) OS="darwin" ;;
+        linux*) OS="linux" ;;
+    esac
     ARCH="$(uname -m)"
     case "$ARCH" in
         x86_64|amd64) GO_ARCH="amd64" ;;
@@ -70,26 +81,86 @@ fi
 # so builds do not depend on whatever version happens to be in global GOPATH/bin.
 TOOLS_STAMP="$TOOLS_BIN/.gomobile-version"
 mkdir -p "$TOOLS_BIN"
-if [[ ! -x "$TOOLS_BIN/gomobile" || ! -x "$TOOLS_BIN/gobind" || "$(cat "$TOOLS_STAMP" 2>/dev/null || true)" != "$GOMOBILE_VERSION" ]]; then
+if [[ (! -x "$TOOLS_BIN/gomobile" && ! -x "$TOOLS_BIN/gomobile.exe") || (! -x "$TOOLS_BIN/gobind" && ! -x "$TOOLS_BIN/gobind.exe") || "$(cat "$TOOLS_STAMP" 2>/dev/null || true)" != "$GOMOBILE_VERSION" ]]; then
     echo "Installing pinned gomobile and gobind (${GOMOBILE_VERSION}) into $TOOLS_BIN..."
     GOBIN="$TOOLS_BIN" go install "golang.org/x/mobile/cmd/gomobile@${GOMOBILE_VERSION}"
     GOBIN="$TOOLS_BIN" go install "golang.org/x/mobile/cmd/gobind@${GOMOBILE_VERSION}"
-    "$TOOLS_BIN/gomobile" init
+    GOMOBILE_EXEC="$TOOLS_BIN/gomobile"
+    if [[ -x "$TOOLS_BIN/gomobile.exe" ]]; then
+        GOMOBILE_EXEC="$TOOLS_BIN/gomobile.exe"
+    fi
+    "$GOMOBILE_EXEC" init
     printf '%s\n' "$GOMOBILE_VERSION" > "$TOOLS_STAMP"
 fi
 export PATH="$TOOLS_BIN:$PATH"
+
+# Resolve Java / javac for gomobile bind
+if [[ -n "${JAVA_HOME:-}" ]]; then
+    if [[ "$JAVA_HOME" =~ ^[a-zA-Z]: ]]; then
+        if command -v cygpath >/dev/null 2>&1; then
+            JAVA_HOME="$(cygpath -u "$JAVA_HOME")"
+        else
+            JAVA_HOME="$(echo "$JAVA_HOME" | tr '\\' '/')"
+        fi
+    fi
+    if [[ -d "$JAVA_HOME/bin" ]]; then
+        export PATH="$JAVA_HOME/bin:$PATH"
+    fi
+fi
+
+if ! command -v javac >/dev/null 2>&1; then
+    POSSIBLE_JDKS=(
+        "/c/Program Files/Android/Android Studio/jbr"
+        "C:/Program Files/Android/Android Studio/jbr"
+        "$HOME/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+        "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+    )
+    for candidate in "${POSSIBLE_JDKS[@]}"; do
+        norm_candidate="$candidate"
+        if [[ "$norm_candidate" =~ ^[a-zA-Z]: ]]; then
+            if command -v cygpath >/dev/null 2>&1; then
+                norm_candidate="$(cygpath -u "$norm_candidate")"
+            else
+                norm_candidate="$(echo "$norm_candidate" | tr '\\' '/')"
+            fi
+        fi
+        if [[ -d "$norm_candidate/bin" ]]; then
+            JAVA_HOME="$norm_candidate"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            break
+        fi
+    done
+fi
+
+if ! command -v javac >/dev/null 2>&1; then
+    echo "Error: javac not found in PATH or JAVA_HOME. Install JDK or set JAVA_HOME." >&2
+    exit 1
+fi
 
 # Resolve ANDROID_HOME from environment, local.properties, or standard macOS location
 if [[ -z "${ANDROID_HOME:-}" ]]; then
     if [[ -f "$ROOT_DIR/local.properties" ]]; then
         SDK_DIR=$(grep '^sdk\.dir=' "$ROOT_DIR/local.properties" | cut -d'=' -f2- | tr -d '\r')
-        if [[ -n "$SDK_DIR" && -d "$SDK_DIR" ]]; then
-            export ANDROID_HOME="$SDK_DIR"
+        SDK_DIR=$(echo "$SDK_DIR" | sed -e 's/\\:/:/g' -e 's/\\\\/\\/g' | tr '\\' '/')
+        if [[ -n "$SDK_DIR" ]]; then
+            if [[ "$SDK_DIR" =~ ^[a-zA-Z]: ]] && command -v cygpath >/dev/null 2>&1; then
+                SDK_DIR="$(cygpath -u "$SDK_DIR")"
+            fi
+            if [[ -d "$SDK_DIR" ]]; then
+                export ANDROID_HOME="$SDK_DIR"
+            fi
         fi
     fi
 fi
 if [[ -z "${ANDROID_HOME:-}" && -d "$HOME/Library/Android/sdk" ]]; then
     export ANDROID_HOME="$HOME/Library/Android/sdk"
+fi
+if [[ -n "${ANDROID_HOME:-}" && "$ANDROID_HOME" =~ ^[a-zA-Z]: ]]; then
+    if command -v cygpath >/dev/null 2>&1; then
+        export ANDROID_HOME="$(cygpath -u "$ANDROID_HOME")"
+    else
+        export ANDROID_HOME="$(echo "$ANDROID_HOME" | tr '\\' '/')"
+    fi
 fi
 
 if [[ -z "${ANDROID_HOME:-}" || ! -d "$ANDROID_HOME" ]]; then
@@ -109,10 +180,12 @@ if [[ -z "${ANDROID_NDK_HOME:-}" ]]; then
         fi
     fi
 fi
-
-if [[ -z "${ANDROID_NDK_HOME:-}" || ! -d "$ANDROID_NDK_HOME" ]]; then
-    echo "Error: Android NDK not found. Install NDK $NDK_VERSION via Android SDK Manager or set ANDROID_NDK_HOME." >&2
-    exit 1
+if [[ -n "${ANDROID_NDK_HOME:-}" && "$ANDROID_NDK_HOME" =~ ^[a-zA-Z]: ]]; then
+    if command -v cygpath >/dev/null 2>&1; then
+        export ANDROID_NDK_HOME="$(cygpath -u "$ANDROID_NDK_HOME")"
+    else
+        export ANDROID_NDK_HOME="$(echo "$ANDROID_NDK_HOME" | tr '\\' '/')"
+    fi
 fi
 
 echo "Using MediaMTX: $MEDIAMTX_COMMIT ($MEDIAMTX_SRC_DIR)"

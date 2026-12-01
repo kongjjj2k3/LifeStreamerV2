@@ -9,7 +9,13 @@
 # Without arguments it runs: go test -race -count=1 ./pkg/mtxmobile/
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_SRC="${BASH_SOURCE[0]}"
+if command -v cygpath >/dev/null 2>&1; then
+    NORM_SCRIPT="$(cygpath -u "$SCRIPT_SRC")"
+else
+    NORM_SCRIPT="$(echo "$SCRIPT_SRC" | tr '\\' '/')"
+fi
+SCRIPT_DIR="$(cd "$(dirname "$NORM_SCRIPT")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 WRAPPER_DIR="$ROOT_DIR/mediamtx-wrapper"
 TOOLCHAIN_FILE="$WRAPPER_DIR/toolchain.env"
