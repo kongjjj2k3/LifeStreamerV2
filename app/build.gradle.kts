@@ -20,7 +20,7 @@ android {
         compileSdk = 37
 
         versionCode = 45
-        versionName = "2.21.0a"
+        versionName = "2.21.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -70,6 +70,10 @@ android {
             pickFirsts += setOf("**/*.so")
             useLegacyPackaging = true
         }
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 
 }
@@ -132,7 +136,6 @@ val buildMediaMtxAar = tasks.register<Exec>("buildMediaMtxAar") {
     group = "build"
     description = "Compile embedded MediaMTX (RTMP + SRT) Go wrapper into app/libs/mediamtx.aar"
     workingDir = rootProject.projectDir
-
     val isWindows = System.getProperty("os.name").lowercase().contains("win")
     val gitBash = File("C:/Program Files/Git/bin/bash.exe")
     val bashExecutable = if (isWindows && gitBash.exists()) gitBash.absolutePath else "bash"
@@ -145,21 +148,18 @@ val buildMediaMtxAar = tasks.register<Exec>("buildMediaMtxAar") {
     }
 
     doFirst {
+        val isWindows = System.getProperty("os.name").lowercase().contains("win")
         if (isWindows) {
-            val jbrBin = File(System.getProperty("java.home"), "bin")
-            val gitUsrBin = File("C:/Program Files/Git/usr/bin")
-            val pathKey = System.getenv().keys.firstOrNull { it.equals("PATH", ignoreCase = true) } ?: "PATH"
-            val currentPath = System.getenv(pathKey) ?: ""
-            var newPath = currentPath
-            if (gitUsrBin.exists()) {
-                newPath = "${gitUsrBin.absolutePath}${File.pathSeparator}$newPath"
+            val pathEntries = (System.getenv("PATH") ?: "").split(File.pathSeparator)
+            val hasBash = pathEntries.any { dir ->
+                File(dir, "bash.exe").isFile || File(dir, "bash").isFile
             }
-            if (jbrBin.exists()) {
-                newPath = "${jbrBin.absolutePath}${File.pathSeparator}$newPath"
-            }
-            environment(pathKey, newPath)
-            if (!pathKey.equals("PATH", ignoreCase = false)) {
-                environment("PATH", newPath)
+            if (!hasBash) {
+                throw GradleException(
+                    "Building mediamtx.aar requires 'bash' on PATH. " +
+                        "On Windows, install Git for Windows (Git Bash) and add its bin directory to PATH, " +
+                        "or build from WSL."
+                )
             }
         }
     }
