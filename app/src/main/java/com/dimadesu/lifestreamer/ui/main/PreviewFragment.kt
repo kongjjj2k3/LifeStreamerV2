@@ -46,6 +46,7 @@ import com.dimadesu.lifestreamer.R
 import com.dimadesu.lifestreamer.databinding.MainFragmentBinding
 import com.dimadesu.lifestreamer.models.StreamOrientation
 import com.dimadesu.lifestreamer.models.StreamStatus
+import com.dimadesu.lifestreamer.overlay.ChatOverlayHelper
 import com.dimadesu.lifestreamer.ui.main.compose.CameraControlsBottomDrawer
 import com.dimadesu.lifestreamer.ui.main.compose.RtmpSettingsBottomDrawer
 import com.dimadesu.lifestreamer.ui.main.audio.AudioSourceBottomDrawer
@@ -157,6 +158,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
             setContent {
                 TopLeftControlsBar(
                     onQuit = { (requireActivity() as? MainActivity)?.exitApp() },
+                    onToggleChatOverlay = { ChatOverlayHelper.toggleChatOverlay(requireContext()) },
                     onRtmpHelp = { startActivity(Intent(requireContext(), RtmpHelpActivity::class.java)) },
                     onSrtHelp = { startActivity(Intent(requireContext(), SrtHelpActivity::class.java)) },
                     onUvcHelp = { startActivity(Intent(requireContext(), UvcHelpActivity::class.java)) },

@@ -20,7 +20,7 @@ android {
         compileSdk = 37
 
         versionCode = 48
-        versionName = "2.25.2"
+        versionName = "2.25.2a"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -140,28 +140,47 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
 }
 
+fun locateBash(): String {
+    val isWindows = System.getProperty("os.name").lowercase().contains("win")
+    if (!isWindows) return "bash"
+
+    val knownPaths = listOf(
+        "C:\\Program Files\\Git\\bin\\bash.exe",
+        "C:\\Program Files\\Git\\usr\\bin\\bash.exe",
+        "C:\\Program Files (x86)\\Git\\bin\\bash.exe",
+        "C:\\Program Files (x86)\\Git\\usr\\bin\\bash.exe"
+    )
+    for (p in knownPaths) {
+        if (File(p).isFile) return p
+    }
+
+    val pathEntries = (System.getenv("PATH") ?: "").split(File.pathSeparator)
+    for (dir in pathEntries) {
+        if (dir.lowercase().contains("system32")) continue
+        val f1 = File(dir, "bash.exe")
+        if (f1.isFile) return f1.absolutePath
+        val f2 = File(dir, "bash")
+        if (f2.isFile) return f2.absolutePath
+    }
+    return "bash"
+}
+
 // Automatically build app/libs/mediamtx.aar from mediamtx-wrapper/ + pinned upstream MediaMTX archive
 // before preBuild, with Gradle input/output tracking so subsequent builds are UP-TO-DATE (0ms).
 val buildMediaMtxAar = tasks.register<Exec>("buildMediaMtxAar") {
     group = "build"
     description = "Compile embedded MediaMTX (RTMP + SRT) Go wrapper into app/libs/mediamtx.aar"
     workingDir = rootProject.projectDir
-    commandLine("bash", "${rootProject.projectDir}/scripts/build_mediamtx_aar.sh")
+    val bashBin = locateBash()
+    commandLine(bashBin, "${rootProject.projectDir}/scripts/build_mediamtx_aar.sh")
 
     doFirst {
         val isWindows = System.getProperty("os.name").lowercase().contains("win")
-        if (isWindows) {
-            val pathEntries = (System.getenv("PATH") ?: "").split(File.pathSeparator)
-            val hasBash = pathEntries.any { dir ->
-                File(dir, "bash.exe").isFile || File(dir, "bash").isFile
-            }
-            if (!hasBash) {
-                throw GradleException(
-                    "Building mediamtx.aar requires 'bash' on PATH. " +
-                        "On Windows, install Git for Windows (Git Bash) and add its bin directory to PATH, " +
-                        "or build from WSL."
-                )
-            }
+        if (isWindows && bashBin == "bash") {
+            throw GradleException(
+                "Building mediamtx.aar requires Git Bash on PATH or installed at C:\\Program Files\\Git\\bin\\bash.exe. " +
+                    "Install Git for Windows (Git Bash) or build from WSL."
+            )
         }
     }
 

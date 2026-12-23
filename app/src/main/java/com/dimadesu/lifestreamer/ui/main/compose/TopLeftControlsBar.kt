@@ -1,6 +1,7 @@
 package com.dimadesu.lifestreamer.ui.main.compose
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
@@ -23,12 +24,13 @@ import androidx.compose.ui.unit.dp
 import com.dimadesu.lifestreamer.R
 
 /**
- * Top-left controls: a Quit button and a Help dropdown with links to the help screens.
+ * Top-left controls: a Quit button, a Help dropdown, and below the Quit button, a Chat button.
  * Styled like the buttons in the bottom-right controls.
  */
 @Composable
 fun TopLeftControlsBar(
     onQuit: () -> Unit,
+    onToggleChatOverlay: () -> Unit,
     onRtmpHelp: () -> Unit,
     onSrtHelp: () -> Unit,
     onUvcHelp: () -> Unit,
@@ -68,33 +70,43 @@ fun TopLeftControlsBar(
         )
     }
 
-    Row(
+    Column(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        CameraControlButton(
-            iconRes = R.drawable.ic_baseline_close_24,
-            contentDescription = stringResource(R.string.action_quit),
-            onClick = { showQuitConfirm = true }
-        )
-
-        Box {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             CameraControlButton(
-                iconRes = R.drawable.ic_baseline_help_outline_24,
-                contentDescription = stringResource(R.string.action_help),
-                onClick = { helpExpanded = true }
+                iconRes = R.drawable.ic_baseline_close_24,
+                contentDescription = stringResource(R.string.action_quit),
+                onClick = { showQuitConfirm = true }
             )
-            DropdownMenu(
-                expanded = helpExpanded,
-                onDismissRequest = { helpExpanded = false }
-            ) {
-                HelpMenuItem(R.string.action_rtmp_help) { helpExpanded = false; onRtmpHelp() }
-                HelpMenuItem(R.string.action_srt_help) { helpExpanded = false; onSrtHelp() }
-                HelpMenuItem(R.string.action_uvc_help) { helpExpanded = false; onUvcHelp() }
-                HelpMenuItem(R.string.action_known_issues) { helpExpanded = false; onKnownIssues() }
-                HelpMenuItem(R.string.action_faq) { helpExpanded = false; onFaq() }
+
+            Box {
+                CameraControlButton(
+                    iconRes = R.drawable.ic_baseline_help_outline_24,
+                    contentDescription = stringResource(R.string.action_help),
+                    onClick = { helpExpanded = true }
+                )
+                DropdownMenu(
+                    expanded = helpExpanded,
+                    onDismissRequest = { helpExpanded = false }
+                ) {
+                    HelpMenuItem(R.string.action_rtmp_help) { helpExpanded = false; onRtmpHelp() }
+                    HelpMenuItem(R.string.action_srt_help) { helpExpanded = false; onSrtHelp() }
+                    HelpMenuItem(R.string.action_uvc_help) { helpExpanded = false; onUvcHelp() }
+                    HelpMenuItem(R.string.action_known_issues) { helpExpanded = false; onKnownIssues() }
+                    HelpMenuItem(R.string.action_faq) { helpExpanded = false; onFaq() }
+                }
             }
         }
+
+        CameraControlButton(
+            iconRes = R.drawable.ic_chat,
+            contentDescription = stringResource(R.string.action_chat_overlay),
+            onClick = onToggleChatOverlay
+        )
     }
 }
 
@@ -111,6 +123,7 @@ private fun HelpMenuItem(textRes: Int, onClick: () -> Unit) {
 private fun TopLeftControlsBarPreview() {
     TopLeftControlsBar(
         onQuit = {},
+        onToggleChatOverlay = {},
         onRtmpHelp = {},
         onSrtHelp = {},
         onUvcHelp = {},

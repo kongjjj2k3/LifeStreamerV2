@@ -19,18 +19,31 @@ source "$TOOLCHAIN_FILE"
 # shellcheck source=./mediamtx_common.sh
 source "$SCRIPT_DIR/mediamtx_common.sh"
 
+# Limit Go compilation concurrency on systems with high core counts to prevent OOM
+export GOMAXPROCS="${GOMAXPROCS:-2}"
+
 ensure_mediamtx_source
 
 LOCAL_GO_ROOT="$ROOT_DIR/.gradle/go-toolchain"
 TOOLS_BIN="$LOCAL_GO_ROOT/bin"
-export PATH="$PATH:/opt/homebrew/bin:/usr/local/go/bin:$HOME/go/bin:$LOCAL_GO_ROOT/go/bin"
+if [[ -d "$LOCAL_GO_ROOT/go/bin" ]]; then
+    export PATH="$LOCAL_GO_ROOT/go/bin:$PATH"
+fi
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/go/bin:$HOME/go/bin"
 
 # Keep modules and compiled packages under the path restored by CI.
 configure_go_cache
 
-# Auto-bootstrap a local portable Go toolchain inside .gradle/go-toolchain if 'go' is not installed
-if ! command -v go >/dev/null 2>&1; then
-    OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+# Auto-bootstrap a local portable Go toolchain inside .gradle/go-toolchain if required version is not active
+if ! command -v go >/dev/null 2>&1 || [[ "$(go env GOVERSION 2>/dev/null)" != "go$GO_VERSION" ]]; then
+    OS_RAW="$(uname -s | tr '[:upper:]' '[:lower:]')"
+    case "$OS_RAW" in
+        darwin*) OS="darwin" ;;
+        linux*) OS="linux" ;;
+        mingw*|msys*|cygwin*|windows*) OS="windows" ;;
+        *) OS="$OS_RAW" ;;
+    esac
+
     ARCH="$(uname -m)"
     case "$ARCH" in
         x86_64|amd64) GO_ARCH="amd64" ;;
@@ -49,10 +62,16 @@ if ! command -v go >/dev/null 2>&1; then
         exit 1
     fi
 
-    GO_TARBALL="go${GO_VERSION}.${OS}-${GO_ARCH}.tar.gz"
+    if [[ "$OS" == "windows" ]]; then
+        GO_EXT="zip"
+    else
+        GO_EXT="tar.gz"
+    fi
+
+    GO_TARBALL="go${GO_VERSION}.${OS}-${GO_ARCH}.${GO_EXT}"
     GO_URL="https://go.dev/dl/${GO_TARBALL}"
 
-    echo "'go' not found on system. Bootstrapping local Go ${GO_VERSION} (${OS}/${GO_ARCH}) into $LOCAL_GO_ROOT..."
+    echo "Go ${GO_VERSION} not found on PATH. Bootstrapping local Go ${GO_VERSION} (${OS}/${GO_ARCH}) into $LOCAL_GO_ROOT..."
     mkdir -p "$LOCAL_GO_ROOT"
     TMP_TAR="$LOCAL_GO_ROOT/$GO_TARBALL"
     curl -fsSL "$GO_URL" -o "$TMP_TAR"
@@ -61,7 +80,15 @@ if ! command -v go >/dev/null 2>&1; then
         exit 1
     fi
     rm -rf "$LOCAL_GO_ROOT/go"
-    tar -C "$LOCAL_GO_ROOT" -xzf "$TMP_TAR"
+    if [[ "$GO_EXT" == "zip" ]]; then
+        if command -v unzip >/dev/null 2>&1; then
+            unzip -q "$TMP_TAR" -d "$LOCAL_GO_ROOT"
+        else
+            tar -C "$LOCAL_GO_ROOT" -xf "$TMP_TAR"
+        fi
+    else
+        tar -C "$LOCAL_GO_ROOT" -xzf "$TMP_TAR"
+    fi
     rm -f "$TMP_TAR"
 
     export GOROOT="$LOCAL_GO_ROOT/go"
@@ -87,6 +114,10 @@ export PATH="$TOOLS_BIN:$PATH"
 if [[ -z "${ANDROID_HOME:-}" ]]; then
     if [[ -f "$ROOT_DIR/local.properties" ]]; then
         SDK_DIR=$(grep '^sdk\.dir=' "$ROOT_DIR/local.properties" | cut -d'=' -f2- | tr -d '\r')
+        SDK_DIR=$(echo "$SDK_DIR" | sed -e 's/\\:/:/g' -e 's/\\\\/\//g' -e 's/\\/\//g')
+        if command -v cygpath >/dev/null 2>&1; then
+            SDK_DIR="$(cygpath -u "$SDK_DIR" 2>/dev/null || echo "$SDK_DIR")"
+        fi
         if [[ -n "$SDK_DIR" && -d "$SDK_DIR" ]]; then
             export ANDROID_HOME="$SDK_DIR"
         fi
@@ -125,6 +156,15 @@ if [[ "$NDK_REVISION" != "$NDK_VERSION" ]]; then
     exit 1
 fi
 
+# Ensure javac is on PATH (required by gomobile bind for compiling Java stubs)
+if ! command -v javac >/dev/null 2>&1; then
+    if [[ -n "${JAVA_HOME:-}" && -x "$JAVA_HOME/bin/javac" ]]; then
+        export PATH="$JAVA_HOME/bin:$PATH"
+    elif [[ -x "/c/Program Files/Android/Android Studio/jbr/bin/javac.exe" ]]; then
+        export PATH="/c/Program Files/Android/Android Studio/jbr/bin:$PATH"
+    fi
+fi
+
 echo "Using MediaMTX: $MEDIAMTX_COMMIT ($MEDIAMTX_SRC_DIR)"
 echo "Using Go: $(go version)"
 echo "Using gomobile: $GOMOBILE_VERSION ($TOOLS_BIN/gomobile)"
@@ -146,7 +186,8 @@ cp "$WRAPPER_DIR/mtxmobile.go" "$WORK_DIR/pkg/mtxmobile/mtxmobile.go"
 
 cd "$WORK_DIR"
 
-go get "golang.org/x/mobile/bind@${GOMOBILE_VERSION}"
+go get "golang.org/x/mobile@${GOMOBILE_VERSION}"
+go get -tool "golang.org/x/mobile/cmd/gobind@${GOMOBILE_VERSION}"
 
 echo "Building $OUT_AAR with 16KB page alignment..."
 gomobile bind \

@@ -19,6 +19,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import com.dimadesu.lifestreamer.R
+import com.dimadesu.lifestreamer.overlay.ChatOverlayHelper
 import com.dimadesu.lifestreamer.rtmp.audio.MediaProjectionService
 import com.dimadesu.lifestreamer.services.CameraStreamerService
 import com.dimadesu.lifestreamer.ui.enableEdgeToEdgeWithoutDeprecatedWindowApis
@@ -87,6 +88,15 @@ class MainActivity : AppCompatActivity() {
             // Optional companion service; ignore if absent
         }
 
+        ChatOverlayHelper.stopChatOverlay(this)
+
         finishAndRemoveTask()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            ChatOverlayHelper.stopChatOverlay(this)
+        }
+        super.onDestroy()
     }
 }

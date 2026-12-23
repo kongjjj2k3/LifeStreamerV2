@@ -1,3 +1,20 @@
+// Fix AGP AndroidLocationsException when both ANDROID_PREFS_ROOT and ANDROID_USER_HOME are in environment
+if (System.getenv("ANDROID_PREFS_ROOT") != null && System.getenv("ANDROID_USER_HOME") != null) {
+    try {
+        val pe = Class.forName("java.lang.ProcessEnvironment")
+        val fieldName = if (System.getProperty("os.name").lowercase().contains("win")) {
+            "theCaseInsensitiveEnvironment"
+        } else {
+            "theEnvironment"
+        }
+        val field = pe.getDeclaredField(fieldName)
+        field.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val map = field.get(null) as? MutableMap<String, String>
+        map?.remove("ANDROID_PREFS_ROOT")
+    } catch (_: Throwable) {}
+}
+
 pluginManagement {
     repositories {
         google {
