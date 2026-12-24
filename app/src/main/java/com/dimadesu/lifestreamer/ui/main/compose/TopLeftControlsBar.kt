@@ -1,7 +1,6 @@
 package com.dimadesu.lifestreamer.ui.main.compose
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.dimadesu.lifestreamer.R
 
 /**
- * Top-left controls: a Quit button, a Help dropdown, and below the Quit button, a Chat button.
+ * Top-left controls: Quit button, Chat overlay button (to the right of Quit), and Help dropdown.
  * Styled like the buttons in the bottom-right controls.
  */
 @Composable
@@ -70,43 +69,39 @@ fun TopLeftControlsBar(
         )
     }
 
-    Column(
+    Row(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            CameraControlButton(
-                iconRes = R.drawable.ic_baseline_close_24,
-                contentDescription = stringResource(R.string.action_quit),
-                onClick = { showQuitConfirm = true }
-            )
-
-            Box {
-                CameraControlButton(
-                    iconRes = R.drawable.ic_baseline_help_outline_24,
-                    contentDescription = stringResource(R.string.action_help),
-                    onClick = { helpExpanded = true }
-                )
-                DropdownMenu(
-                    expanded = helpExpanded,
-                    onDismissRequest = { helpExpanded = false }
-                ) {
-                    HelpMenuItem(R.string.action_rtmp_help) { helpExpanded = false; onRtmpHelp() }
-                    HelpMenuItem(R.string.action_srt_help) { helpExpanded = false; onSrtHelp() }
-                    HelpMenuItem(R.string.action_uvc_help) { helpExpanded = false; onUvcHelp() }
-                    HelpMenuItem(R.string.action_known_issues) { helpExpanded = false; onKnownIssues() }
-                    HelpMenuItem(R.string.action_faq) { helpExpanded = false; onFaq() }
-                }
-            }
-        }
+        CameraControlButton(
+            iconRes = R.drawable.ic_baseline_close_24,
+            contentDescription = stringResource(R.string.action_quit),
+            onClick = { showQuitConfirm = true }
+        )
 
         CameraControlButton(
             iconRes = R.drawable.ic_chat,
             contentDescription = stringResource(R.string.action_chat_overlay),
             onClick = onToggleChatOverlay
         )
+
+        Box {
+            CameraControlButton(
+                iconRes = R.drawable.ic_baseline_help_outline_24,
+                contentDescription = stringResource(R.string.action_help),
+                onClick = { helpExpanded = true }
+            )
+            DropdownMenu(
+                expanded = helpExpanded,
+                onDismissRequest = { helpExpanded = false }
+            ) {
+                HelpMenuItem(R.string.action_rtmp_help) { helpExpanded = false; onRtmpHelp() }
+                HelpMenuItem(R.string.action_srt_help) { helpExpanded = false; onSrtHelp() }
+                HelpMenuItem(R.string.action_uvc_help) { helpExpanded = false; onUvcHelp() }
+                HelpMenuItem(R.string.action_known_issues) { helpExpanded = false; onKnownIssues() }
+                HelpMenuItem(R.string.action_faq) { helpExpanded = false; onFaq() }
+            }
+        }
     }
 }
 
