@@ -23,7 +23,22 @@ ensure_mediamtx_source
 
 LOCAL_GO_ROOT="$ROOT_DIR/.gradle/go-toolchain"
 TOOLS_BIN="$LOCAL_GO_ROOT/bin"
-export PATH="$PATH:/opt/homebrew/bin:/usr/local/go/bin:$HOME/go/bin:$LOCAL_GO_ROOT/go/bin"
+if [[ -d "$LOCAL_GO_ROOT/go/bin" ]]; then
+    export GOROOT="$LOCAL_GO_ROOT/go"
+    export PATH="$LOCAL_GO_ROOT/go/bin:$TOOLS_BIN:$PATH"
+fi
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/go/bin:$HOME/go/bin"
+
+# Ensure javac is on PATH (required by gomobile bind for compiling Java stubs)
+if ! command -v javac >/dev/null 2>&1; then
+    if [[ -n "${JAVA_HOME:-}" && -f "$JAVA_HOME/bin/javac" ]]; then
+        export PATH="$JAVA_HOME/bin:$PATH"
+    elif [[ -f "/c/Program Files/Android/Android Studio/jbr/bin/javac.exe" ]]; then
+        export PATH="/c/Program Files/Android/Android Studio/jbr/bin:$PATH"
+    elif [[ -f "C:/Program Files/Android/Android Studio/jbr/bin/javac.exe" ]]; then
+        export PATH="C:/Program Files/Android/Android Studio/jbr/bin:$PATH"
+    fi
+fi
 
 # Keep modules and compiled packages under the path restored by CI.
 configure_go_cache
@@ -146,7 +161,8 @@ cp "$WRAPPER_DIR/mtxmobile.go" "$WORK_DIR/pkg/mtxmobile/mtxmobile.go"
 
 cd "$WORK_DIR"
 
-go get "golang.org/x/mobile/bind@${GOMOBILE_VERSION}"
+go get "golang.org/x/mobile@${GOMOBILE_VERSION}"
+go get -tool "golang.org/x/mobile/cmd/gobind@${GOMOBILE_VERSION}"
 
 echo "Building $OUT_AAR with 16KB page alignment..."
 gomobile bind \

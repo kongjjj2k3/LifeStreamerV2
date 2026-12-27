@@ -84,7 +84,10 @@ class ConcurrentDualCameraSource internal constructor(
 
     override fun isSecondaryInput(inputSurface: Surface) = inputSurface == secondarySurface
 
-    override fun getTargetRect(
+    override fun getTargetRect(inputSurface: Surface): RectF? =
+        getTargetRect(inputSurface, 0, 0)
+
+    fun getTargetRect(
         inputSurface: Surface,
         viewportWidth: Int,
         viewportHeight: Int
